@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>单词工坊 · 单词音频生成与听写练习</title>
+  <style>
+    /* ============ 设计令牌：蓝白简约科技风 ============ */
+    :root {
+      --bg: #edf4fc;
+      --card: #ffffff;
+      --line: #dce8f6;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-light: #3b82f6;
+      --accent: #06b6d4;
+      --text: #10243f;
+      --text2: #64748b;
+      --ok: #16a34a;  --ok-bg: #e8f8ee;
+      --err: #dc2626; --err-bg: #fdecec;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(37, 99, 235, .08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      background: var(--bg);
+      /* 淡淡的科技感网格底纹 */
+      background-image:
+        linear-gradient(rgba(37,99,235,.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(37,99,235,.045) 1px, transparent 1px);
+      background-size: 30px 30px;
+    }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 26px 20px 60px; }
+
+    /* ============ 顶栏 ============ */
+    header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+    .logo { font-size: 26px; font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+    .logo::before {
+      content: ""; width: 12px; height: 12px; border-radius: 4px;
+      background: linear-gradient(135deg, var(--accent), var(--primary));
+      box-shadow: 0 0 12px rgba(6,182,212,.8);
+    }
+    .sub { color: var(--text2); font-size: 13px; }
+
+    /* ============ 标签页 ============ */
+    .tabs { display: flex; gap: 4px; background: rgba(223,233,247,.8); padding: 4px; border-radius: 12px; width: fit-content; margin-bottom: 20px; }
+    .tab { border: 0; background: transparent; padding: 9px 26px; border-radius: 9px; font-size: 15px; color: var(--text2); cursor: pointer; transition: .18s; font-family: inherit; }
+    .tab.active { background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 2px 10px rgba(37,99,235,.18); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ============ 卡片 ============ */
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 18px; }
+    .card h3 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .card h3::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), var(--primary)); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ============ 表单控件 ============ */
+    textarea {
+      width: 100%; min-height: 180px; border: 1px solid var(--line); border-radius: 10px;
+      padding: 12px; font: 14px/1.7 Consolas, "Courier New", monospace; resize: vertical;
+      color: var(--text); background: #fbfdff;
+    }
+    textarea:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    select {
+      width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px;
+      font-size: 14px; background: #fbfdff; color: var(--text); font-family: inherit;
+    }
+    .param { margin-bottom: 14px; }
+    .param .lbl { display: flex; justify-content: space-between; font-size: 13px; color: var(--text2); margin-bottom: 6px; }
+    .param .lbl b { color: var(--primary); font-family: Consolas, monospace; }
+    input[type=range] { width: 100%; accent-color: var(--primary); }
+    .hint { font-size: 12px; color: var(--text2); margin-top: 6px; line-height: 1.7; }
+
+    /* ============ 按钮 ============ */
+    .btn { border: 0; border-radius: 9px; padding: 9px 18px; font-size: 14px; cursor: pointer; transition: .15s; font-family: inherit; }
+    .btn.primary { background: linear-gradient(135deg, var(--primary-light), var(--primary)); color: #fff; box-shadow: 0 4px 14px rgba(37,99,235,.35); }
+    .btn.primary:hover { box-shadow: 0 6px 18px rgba(37,99,235,.45); }
+    .btn.ghost { background: #eef4fd; color: var(--primary-dark); border: 1px solid var(--line); }
+    .btn.ghost:hover { background: #e2edfc; }
+    .btn[disabled] { opacity: .55; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    /* ============ 进度与状态 ============ */
+    .progress { height: 8px; background: #e7effb; border-radius: 99px; overflow: hidden; margin: 14px 0 8px; display: none; }
+    .progress.show { display: block; }
+    .progress i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--primary)); border-radius: 99px; transition: width .25s; }
+    .status { font-size: 13px; color: var(--text2); }
+
+    /* ============ 单词清单 ============ */
+    .w-list { list-style: none; max-height: 380px; overflow: auto; margin-top: 10px; }
+    .w-item { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 9px; }
+    .w-item:hover { background: #f2f7fe; }
+    .w-item + .w-item { border-top: 1px dashed var(--line); }
+    .w-no { color: var(--text2); font-size: 12px; width: 30px; text-align: right; font-family: Consolas, monospace; }
+    .w-word { flex: 1; font-family: Consolas, "Courier New", monospace; font-size: 15px; letter-spacing: .5px; }
+    .w-badge { font-size: 12px; padding: 3px 10px; border-radius: 99px; white-space: nowrap; }
+    .w-badge.pending { background: #eef2f8; color: #8494ab; }
+    .w-badge.busy { background: #e8f1ff; color: var(--primary); animation: pulse 1.2s infinite; }
+    .w-badge.ready { background: var(--ok-bg); color: var(--ok); }
+    .w-badge.fail { background: var(--err-bg); color: var(--err); }
+    .w-play { border: 0; background: #eef4fd; color: var(--primary-dark); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 12px; font-family: inherit; }
+    .w-play:hover { background: #dbeafe; }
+    @keyframes pulse { 50% { opacity: .45; } }
+
+    /* ============ 占位 / 提示 / 页脚 ============ */
+    .empty { border: 1px dashed var(--line); border-radius: var(--radius); padding: 70px 20px; text-align: center; color: var(--text2); background: #fbfdff; line-height: 2; }
+    footer { text-align: center; color: var(--text2); font-size: 12px; line-height: 1.8; }
+    #toast {
+      position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(20px);
+      background: #0f2742; color: #fff; font-size: 13px; padding: 10px 20px; border-radius: 99px;
+      opacity: 0; pointer-events: none; transition: .25s; box-shadow: 0 8px 22px rgba(15,39,66,.35); z-index: 99;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast.err { background: #b91c1c; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">单词工坊</div>
+    <div class="sub">WordStudio · 单词发音生成与听写练习</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="gen">音频生成</button>
+    <button class="tab" data-tab="dict">听写练习</button>
+  </nav>
+
+  <!-- ================= 面板一：单词音频生成 ================= -->
+  <section id="panel-gen" class="panel active">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>单词列表</h3>
+          <textarea id="words" placeholder="每行一个单词，或用逗号、空格分隔，例如：&#10;apple&#10;banana&#10;computer"></textarea>
+          <div class="btn-row" style="margin-top:12px">
+            <button class="btn primary" id="btn-parse">解析单词</button>
+            <button class="btn ghost" id="btn-import">导入文件</button>
+            <button class="btn ghost" id="btn-clear">清空</button>
+            <input type="file" id="file" accept=".txt,.csv" hidden />
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>发音参数</h3>
+          <div class="param">
+            <div class="lbl"><span>音色</span></div>
+            <select id="voice"></select>
+          </div>
+          <div class="param">
+            <div class="lbl"><span>语速</span><b id="speed-val">1.00x</b></div>
+            <input type="range" id="speed" min="0.5" max="2" step="0.05" value="1" />
+          </div>
+          <div class="param">
+            <div class="lbl"><span>单词间隔停顿</span><b id="gap-val">1.0 秒</b></div>
+            <input type="range" id="gap" min="0" max="5" step="0.1" value="1" />
+          </div>
+          <div class="hint">提示：语速采用变速实现，音调会随语速轻微变化；单词间隔为词与词之间的停顿时长，试听与导出的音频均按此设置生效。</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>生成与预览</h3>
+          <div class="btn-row">
+            <button class="btn primary" id="btn-gen">批量生成</button>
+            <button class="btn ghost" id="btn-play">全部试听</button>
+            <button class="btn ghost" id="btn-export">导出 WAV</button>
+            <button class="btn ghost" id="btn-stop">停止播放</button>
+          </div>
+          <div class="progress" id="progress"><i id="progress-bar"></i></div>
+          <div class="status" id="status">共 0 词 · 就绪 0 · 生成中 0 · 失败 0</div>
+
+          <h3 style="margin-top:18px">单词清单</h3>
+          <ul class="w-list" id="list"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 面板二：听写练习（待开发） ================= -->
+  <section id="panel-dict" class="panel">
+    <div class="empty">
+      听写练习面板将在音频生成面板确认后开发。<br />
+      它将与生成面板共用同一份词表与已缓存的音频。
+    </div>
+  </section>
+
+  <footer>音频由 StreamElements 免费接口实时合成 · 首次生成需联网 · 已生成的单词自动缓存在本地浏览器 · 导出格式为 WAV</footer>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ==================== 常量 ==================== */
+const TTS_URL = 'https://api.streamelements.com/kappa/v2/speech';
+const REQ_SPACING = 2100;   // 请求最小间隔(ms)，留出 30 次/分钟限频的安全余量
+const RETRY_MAX = 3;        // 每个单词最多重试次数
+const VOICES = {
+  Matthew: '美式 · 男声',
+  Joanna:  '美式 · 女声',
+  Amy:     '英式 · 女声',
+  Brian:   '英式 · 男声'
+};
+
+/* ==================== 状态 ==================== */
+let words = [];                       // 当前单词列表（去重、保序）
+let opts = { voice: 'Matthew', speed: 1, gap: 1 };
+let wordState = new Map();            // word -> 'pending' | 'busy' | 'ready' | 'fail'
+let memCache = new Map();             // 'voice|word' -> ArrayBuffer（会话内缓存）
+let bufCache = new Map();             // 'voice|word' -> AudioBuffer（已解码）
+let ctx = null;                       // AudioContext（首次用户操作后创建）
+let playing = false;                  // 是否正在试听
+let playSrcs = [];                    // 正在播放的音频源
+let playTimer = 0;
+let generating = false;               // 是否正在批量生成
+
+/* ==================== 工具 ==================== */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const key = w => opts.voice + '|' + w;
+
+function toast(msg, err) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = err ? 'show err' : 'show';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = ''; }, 2600);
+}
+
+function getCtx() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+/* ==================== 单词解析 ==================== */
+// 只保留纯英文词条（含撇号），按小写去重；其余词条计数后提示忽略
+function parseWords(text) {
+  const tokens = text.split(/[\r\n,;，；]+/).flatMap(l => l.trim().split(/\s+/));
+  const out = [], seen = new Set();
+  let skipped = 0;
+  for (const t0 of tokens) {
+    const t = t0.trim();
+    if (!t) continue;
+    if (!/^[a-zA-Z][a-zA-Z']*$/.test(t)) { skipped++; continue; }
+    const low = t.toLowerCase();
+    if (seen.has(low)) continue;
+    seen.add(low);
+    out.push(t);
+  }
+  return { out, skipped };
+}
+
+function applyList(text) {
+  const { out, skipped } = parseWords(text);
+  if (!out.length) { toast('未解析到有效英文单词', true); return; }
+  words = out;
+  wordState.clear();
+  words.forEach(w => wordState.set(w, 'pending'));
+  renderList();
+  if (skipped > 0) setTimeout(() => toast('已忽略 ' + skipped + ' 个非英文词条'), 300);
+}
+
+function renderList() {
+  const ul = $('list');
+  ul.innerHTML = '';
+  words.forEach((w, i) => {
+    const st = wordState.get(w);
+    const li = document.createElement('li');
+    li.className = 'w-item';
+    const no = document.createElement('span'); no.className = 'w-no'; no.textContent = i + 1;
+    const wd = document.createElement('span'); wd.className = 'w-word'; wd.textContent = w;
+    const bd = document.createElement('span');
+    bd.className = 'w-badge ' + st;
+    bd.textContent = { pending: '待生成', busy: '生成中', ready: '就绪', fail: '失败' }[st];
+    const pb = document.createElement('button');
+    pb.className = 'w-play'; pb.textContent = '试听';
+    pb.addEventListener('click', () => playWord(w));
+    li.append(no, wd, bd, pb);
+    ul.appendChild(li);
+  });
+  refreshStatus();
+}
+
+function refreshStatus() {
+  const n = words.length;
+  let ready = 0, fail = 0, busy = 0;
+  for (const w of words) {
+    const st = wordState.get(w);
+    if (st === 'ready') ready++;
+    else if (st === 'fail') fail++;
+    else if (st === 'busy') busy++;
+  }
+  $('status').textContent = '共 ' + n + ' 词 · 就绪 ' + ready + ' · 生成中 ' + busy + ' · 失败 ' + fail + (playing ? ' · 正在试听' : '');
+}
+
+/* ==================== 本地缓存（IndexedDB，异常时退化为仅内存缓存） ==================== */
+let db = null, idbUsable = true;
+function openDb() {
+  return new Promise(resolve => {
+    try {
+      const rq = indexedDB.open('word-tts', 1);
+      rq.onupgradeneeded = e => e.target.result.createObjectStore('audio');
+      rq.onsuccess = e => { db = e.target.result; resolve(); };
+      rq.onerror = () => { idbUsable = false; resolve(); };
+    } catch (e) { idbUsable = false; resolve(); }
+  });
+}
+async function idbGet(k) {
+  if (!idbUsable) return null;
+  if (!db) await openDb();
+  if (!db) return null;
+  return new Promise(r => {
+    try {
+      const g = db.transaction('audio', 'readonly').objectStore('audio').get(k);
+      g.onsuccess = () => r(g.result || null);
+      g.onerror = () => r(null);
+    } catch (e) { r(null); }
+  });
+}
+function idbPut(k, v) {
+  if (!idbUsable || !db) return;
+  try { db.transaction('audio', 'readwrite').objectStore('audio').put(v, k); } catch (e) {}
+}
+
+/* ==================== 音频获取：内存 → 本地缓存 → 网络（重试） ==================== */
+async function fetchWordData(w) {
+  const k = key(w);
+  if (memCache.has(k)) return memCache.get(k);
+  const cached = await idbGet(k);
+  if (cached) { memCache.set(k, cached); return cached; }
+  let lastErr = null;
+  for (let i = 0; i < RETRY_MAX; i++) {
+    try {
+      const res = await fetch(TTS_URL + '?voice=' + encodeURIComponent(opts.voice) + '&text=' + encodeURIComponent(w));
+      if (res.ok) {
+        const ab = await res.arrayBuffer();
+        memCache.set(k, ab);
+        idbPut(k, ab);
+        return ab;
+      }
+      lastErr = new Error('HTTP ' + res.status + (res.status === 429 ? '（限频）' : ''));
+      await sleep(2200 * (i + 1));
+    } catch (e) {
+      lastErr = e;
+      await sleep(1200 * (i + 1));
+    }
+  }
+  throw lastErr || new Error('生成失败');
+}
+
+async function decodeWord(w) {
+  const k = key(w);
+  if (bufCache.has(k)) return bufCache.get(k);
+  const ab = await fetchWordData(w);
+  const buf = await getCtx().decodeAudioData(ab.slice(0));
+  bufCache.set(k, buf);
+  return buf;
+}
+
+/* ==================== 限频请求队列：约 2.1 秒一发，不超过 30 次/分钟 ==================== */
+const taskQueue = [];
+let pumping = false;
+function enqueue(task) {
+  return new Promise((resolve, reject) => {
+    taskQueue.push({ task, resolve, reject });
+    if (!pumping) pump();
+  });
+}
+async function pump() {
+  pumping = true;
+  while (taskQueue.length) {
+    const { task, resolve, reject } = taskQueue.shift();
+    try { resolve(await task()); } catch (e) { reject(e); }
+    await sleep(REQ_SPACING);
+  }
+  pumping = false;
+}
+
+/* ==================== 批量生成 ==================== */
+function setProgress(done, total) {
+  const bar = $('progress');
+  if (!total) { bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  $('progress-bar').style.width = Math.round(done / total * 100) + '%';
+  if (done >= total) setTimeout(() => bar.classList.remove('show'), 600);
+}
+
+// 依次生成列表中所有未就绪的单词，返回生成失败的单词数组
+function ensureReady(list) {
+  return new Promise(resolve => {
+    const total = list.length;
+    let done = 0;
+    const fails = [];
+    setProgress(0, total);
+    const step = () => {
+      if (done >= total) { resolve(fails); return; }
+      const w = list[done];
+      wordState.set(w, 'busy'); renderList();
+      enqueue(() => decodeWord(w))
+        .then(() => wordState.set(w, 'ready'))
+        .catch(e => { wordState.set(w, 'fail'); fails.push(w); console.warn('生成失败：' + w, e); })
+        .finally(() => {
+          done++;
+          renderList();
+          setProgress(done, total);
+          step();
+        });
+    };
+    step();
+  });
+}
+
+/* ==================== 试听播放 ==================== */
+function playSequence(list) {
+  stopPlay();
+  const ac = getCtx();
+  let t = ac.currentTime + 0.08;
+  for (const w of list) {
+    const buf = bufCache.get(key(w));
+    if (!buf) continue;
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = opts.speed;                 // 语速（变速，音调随之变化）
+    src.connect(ac.destination);
+    src.start(t);
+    playSrcs.push(src);
+    t += buf.duration / opts.speed + opts.gap;           // 词长 + 间隔停顿
+  }
+  if (playSrcs.length) {
+    playing = true;
+    const endAt = Math.ceil((t - ac.currentTime) * 1000) + 300;
+    playTimer = setTimeout(() => stopPlay(), endAt);
+  }
+  refreshStatus();
+}
+
+function stopPlay() {
+  playSrcs.forEach(s => { try { s.stop(); } catch (e) {} });
+  playSrcs = [];
+  clearTimeout(playTimer);
+  playing = false;
+  refreshStatus();
+}
+
+async function playWord(w) {
+  if (wordState.get(w) !== 'ready') {
+    wordState.set(w, 'busy'); renderList();
+    try {
+      await enqueue(() => decodeWord(w));
+      wordState.set(w, 'ready');
+    } catch (e) {
+      wordState.set(w, 'fail'); renderList();
+      toast('生成失败：' + w, true);
+      return;
+    }
+    renderList();
+  }
+  playSequence([w]);
+}
+
+/* ==================== 导出 WAV ==================== */
+// 变速重采样：时长变为 1/speed 倍，与播放效果一致
+function stretch(data, speed) {
+  if (speed === 1) return data;
+  const outLen = Math.max(1, Math.round(data.length / speed));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const p = i * speed;
+    const a = Math.floor(p), b = Math.min(a + 1, data.length - 1);
+    const t = p - a;
+    out[i] = data[a] * (1 - t) + data[b] * t;
+  }
+  return out;
+}
+
+// 多声道混为单声道
+function monoData(buf) {
+  if (buf.numberOfChannels === 1) return buf.getChannelData(0);
+  const out = new Float32Array(buf.length);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < out.length; i++) out[i] += d[i] / buf.numberOfChannels;
+  }
+  return out;
+}
+
+// 将各词 PCM 数据拼接（词间插入静音），编码为 16 位单声道 WAV
+function encodeWav(chunks, rate) {
+  const gapN = Math.round(opts.gap * rate);
+  let total = gapN * Math.max(0, chunks.length - 1);
+  chunks.forEach(c => { total += c.length; });
+  const pcm = new Int16Array(total);
+  let pos = 0;
+  chunks.forEach((c, i) => {
+    for (let j = 0; j < c.length; j++) {
+      const s = Math.max(-1, Math.min(1, c[j]));
+      pcm[pos++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    if (i < chunks.length - 1) pos += gapN;
+  });
+  const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const wstr = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  wstr(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); wstr(8, 'WAVE');
+  wstr(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, 1, true);                       // 单声道
+  dv.setUint32(24, rate, true);
+  dv.setUint32(28, rate * 2, true);                // 字节率 = 采样率 × 2 字节
+  dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  wstr(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+  new Uint8Array(dv.buffer).set(new Uint8Array(pcm.buffer), 44);
+  return dv.buffer;
+}
+
+/* ==================== 事件绑定 ==================== */
+$('btn-parse').addEventListener('click', () => applyList($('words').value));
+
+$('btn-import').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    $('words').value = rd.result;
+    toast('已导入文件，点击"解析单词"生成列表');
+  };
+  rd.readAsText(f);
+  e.target.value = '';
+});
+
+$('btn-clear').addEventListener('click', () => {
+  stopPlay();
+  words = [];
+  wordState.clear();
+  $('words').value = '';
+  renderList();
+  $('progress').classList.remove('show');
+});
+
+$('btn-gen').addEventListener('click', async () => {
+  if (!words.length) { toast('请先输入并解析单词', true); return; }
+  if (generating) return;
+  generating = true;
+  stopPlay();
+  const todo = words.filter(w => wordState.get(w) !== 'ready');
+  if (!todo.length) { generating = false; toast('所有单词均已就绪'); return; }
+  const fails = await ensureReady(todo);
+  generating = false;
+  fails.length ? toast('完成，' + fails.length + ' 个单词生成失败', true) : toast('全部单词已生成');
+});
+
+$('btn-play').addEventListener('click', async () => {
+  if (!words.length) { toast('请先输入并解析单词', true); return; }
+  const todo = words.filter(w => wordState.get(w) !== 'ready');
+  if (todo.length) {
+    toast('先自动生成 ' + todo.length + ' 个词，完成后开始试听');
+    generating = true;
+    const fails = await ensureReady(todo);
+    generating = false;
+    if (fails.length) toast('有 ' + fails.length + ' 个词生成失败，已跳过', true);
+  }
+  playSequence(words.filter(w => wordState.get(w) === 'ready'));
+});
+
+$('btn-export').addEventListener('click', async () => {
+  if (!words.length) { toast('请先输入并解析单词', true); return; }
+  if (generating) { toast('正在生成中，请稍候', true); return; }
+  const todo = words.filter(w => wordState.get(w) !== 'ready');
+  if (todo.length) {
+    toast('先自动生成 ' + todo.length + ' 个词，完成后自动导出');
+    generating = true;
+    const fails = await ensureReady(todo);
+    generating = false;
+    if (fails.length) { toast(fails.length + ' 个词生成失败，请重试后导出', true); return; }
+  }
+  const ac = getCtx();
+  const chunks = [];
+  for (const w of words) {
+    const buf = bufCache.get(key(w));
+    if (!buf) { toast('缺少音频：' + w, true); return; }
+    chunks.push(stretch(monoData(buf), opts.speed));
+  }
+  const wav = encodeWav(chunks, ac.sampleRate);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+  a.download = '单词音频_' + words.length + '词.wav';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('已导出 ' + words.length + ' 词音频（WAV）');
+});
+
+$('btn-stop').addEventListener('click', stopPlay);
+
+$('speed').addEventListener('input', e => {
+  opts.speed = parseFloat(e.target.value);
+  $('speed-val').textContent = opts.speed.toFixed(2) + 'x';
+});
+$('gap').addEventListener('input', e => {
+  opts.gap = parseFloat(e.target.value);
+  $('gap-val').textContent = opts.gap.toFixed(1) + ' 秒';
+});
+$('voice').addEventListener('change', e => {
+  opts.voice = e.target.value.toString();
+  // 切换音色后，已就绪的词需按新音色重新生成（旧音色数据仍保留在缓存中）
+  words.forEach(w => { if (wordState.get(w) === 'ready') wordState.set(w, 'pending'); });
+  renderList();
+  toast('已切换音色，请重新生成');
+});
+
+document.querySelectorAll('.tab').forEach(tb => tb.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === tb));
+  $('panel-gen').classList.toggle('active', tb.dataset.tab === 'gen');
+  $('panel-dict').classList.toggle('active', tb.dataset.tab === 'dict');
+  if (tb.dataset.tab !== 'gen') stopPlay();
+}));
+
+/* ==================== 初始化 ==================== */
+(function init() {
+  opts.voice = 'Matthew';
+  const sel = $('voice');
+  for (const v in VOICES) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = VOICES[v];
+    sel.appendChild(o);
+  }
+  renderList();
+})();
+</script>
+</body>
+</html>

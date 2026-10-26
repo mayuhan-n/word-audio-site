@@ -1,0 +1,12 @@
+.iga/
+.screenshots/
+api/
+*.zip
+网站地址.txt
+网站二维码.png
+飞书*.png
+feishu_*.png
+config_init_output.txt
+deploy_output.txt
+deploy_overseas.txt
+vercel_temp.txt
